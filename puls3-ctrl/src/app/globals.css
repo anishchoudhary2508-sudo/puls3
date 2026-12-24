@@ -1,0 +1,468 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-obsidian: #060609;
+  --color-surface: #0e0e14;
+  --color-acid: #ccff00;
+  --color-violet: #8b5cf6;
+  --color-coral: #ff2a5f;
+  --color-stark: #f4f4f5;
+
+  --font-display: var(--font-syne), sans-serif;
+  --font-grotesk: var(--font-grotesk), sans-serif;
+  --font-mono: var(--font-mono), monospace;
+}
+
+:root {
+  --bg-obsidian: #060609;
+  --bg-surface: #0e0e14;
+  --accent-acid: #ccff00;
+  --accent-violet: #8b5cf6;
+  --accent-coral: #ff2a5f;
+  --text-stark: #f4f4f5;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  background-color: var(--bg-obsidian);
+  color: var(--text-stark);
+  font-family: var(--font-mono), monospace;
+  overflow-x: hidden;
+  margin: 0;
+  padding: 0;
+}
+
+/* Disabled heavy SVG feTurbulence noise overlay to eliminate rasterizer lag */
+.noise-layer {
+  display: none;
+}
+
+/* Lightweight static ambient backdrop (replaces blurred animated aurora layers) */
+.aurora {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(50rem 32rem at 0% 0%, rgba(139, 92, 246, 0.12), transparent 60%),
+    radial-gradient(46rem 30rem at 100% 30%, rgba(255, 42, 95, 0.08), transparent 60%),
+    radial-gradient(42rem 28rem at 50% 100%, rgba(204, 255, 0, 0.06), transparent 60%);
+}
+.aurora i {
+  display: none;
+}
+
+/* Boot Sequence + Iris Wipe */
+.boot-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: #060609;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.1rem;
+  padding: 1.5rem;
+}
+.boot-overlay.out {
+  animation: bootFadeOut 0.35s ease-out forwards;
+  pointer-events: none;
+}
+@keyframes bootFadeOut {
+  to {
+    opacity: 0;
+  }
+}
+.boot-word {
+  position: relative;
+  font-family: var(--font-syne), sans-serif;
+  font-weight: 800;
+  font-size: clamp(3rem, 14vw, 8.5rem);
+  line-height: 0.9;
+  letter-spacing: -0.04em;
+  color: #f4f4f5;
+}
+
+/* Subtle Card Entrance */
+@keyframes cardPop {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+.hud-revealed .pop-item {
+  animation: cardPop 0.32s ease-out backwards;
+}
+
+/* Static Neon Accent Border (replaces continuous spinning conic-gradient repaint) */
+.holo-card {
+  border-color: var(--accent-acid) !important;
+  background: #0e0e14 !important;
+  box-shadow: 6px 6px 0px var(--accent-violet) !important;
+}
+
+/* Static Live App Icon (no continuous bob animation) */
+.bob-icon {
+  transform: none;
+}
+
+/* Glitch Title (hover only, zero idle CPU) */
+.glitch-title {
+  position: relative;
+}
+.glitch-title::before,
+.glitch-title::after {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.glitch-title::before {
+  color: #ff2a5f;
+  transform: translateX(-2px);
+}
+.glitch-title::after {
+  color: #38bdf8;
+  transform: translateX(2px);
+}
+.glitch-title:hover::before,
+.glitch-title:hover::after,
+.glitch-title.g::before,
+.glitch-title.g::after {
+  opacity: 0.85;
+}
+
+/* Action Stamp */
+.hud-stamp {
+  position: fixed;
+  left: 50%;
+  top: 42%;
+  z-index: 95;
+  pointer-events: none;
+  white-space: nowrap;
+  text-transform: uppercase;
+  font-family: var(--font-syne), sans-serif;
+  font-weight: 800;
+  font-size: clamp(1.8rem, 7vw, 4.8rem);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  padding: 0.16em 0.38em;
+  border: 0.08em solid;
+  background: rgba(6, 6, 9, 0.96);
+  transform: translate(-50%, -50%) rotate(-7deg);
+  animation: slamStamp 0.9s ease-out forwards;
+}
+.hud-stamp.coral {
+  color: #ff2a5f;
+  box-shadow: 0.07em 0.07em 0 #ff2a5f;
+}
+.hud-stamp.acid {
+  color: #ccff00;
+  box-shadow: 0.07em 0.07em 0 #ccff00;
+}
+@keyframes slamStamp {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(-7deg) scale(1.25);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(-7deg) scale(1);
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(-7deg);
+  }
+}
+
+.hud-flash {
+  position: fixed;
+  inset: 0;
+  z-index: 92;
+  pointer-events: none;
+  background: rgba(255, 42, 95, 0.08);
+  animation: flashSweep 0.3s ease-out forwards;
+}
+@keyframes flashSweep {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+/* Static Top Status Ticker (no continuous horizontal repaint) */
+.marquee-track {
+  display: flex;
+  width: max-content;
+}
+
+/* Lightweight Surface Bento Card (replaces 3D tilt + cursor spotlight repaints) */
+.tilt-card {
+  position: relative;
+  background-color: rgba(14, 14, 20, 0.96);
+  border: 2px solid #262632;
+  box-shadow: 6px 6px 0px #161620;
+  transition: border-color 150ms ease;
+  overflow: hidden;
+}
+.tilt-card-acid {
+  border-color: var(--accent-acid);
+  box-shadow: 6px 6px 0px var(--accent-acid);
+}
+.tilt-card-violet {
+  border-color: var(--accent-violet);
+  box-shadow: 6px 6px 0px var(--accent-violet);
+}
+.tilt-card-coral {
+  border-color: var(--accent-coral);
+  box-shadow: 6px 6px 0px var(--accent-coral);
+}
+.card-inner {
+  position: relative;
+  z-index: 2;
+}
+
+/* Tactile Neo-Brutalist Buttons */
+.brutal-btn {
+  border: 2px solid #060609;
+  box-shadow: 4px 4px 0px #060609;
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+  cursor: pointer;
+}
+.brutal-btn:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 5px 5px 0px #060609;
+}
+.brutal-btn:active {
+  transform: translate(3px, 3px);
+  box-shadow: 1px 1px 0px #060609;
+}
+.brutal-btn-acid {
+  background: var(--accent-acid);
+  color: #060609;
+  border: 2px solid var(--accent-acid);
+  box-shadow: 4px 4px 0px #f4f4f5;
+  cursor: pointer;
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+}
+.brutal-btn-acid:hover {
+  box-shadow: 6px 6px 0px #f4f4f5;
+}
+.brutal-btn-acid:active {
+  transform: translate(3px, 3px);
+  box-shadow: 1px 1px 0px #f4f4f5;
+}
+.brutal-btn-coral {
+  background: var(--accent-coral);
+  color: #ffffff;
+  border: 2px solid #ffffff;
+  box-shadow: 4px 4px 0px var(--accent-acid);
+  cursor: pointer;
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+}
+.brutal-btn-coral:hover {
+  box-shadow: 6px 6px 0px var(--accent-acid);
+}
+.brutal-btn-coral:active {
+  transform: translate(3px, 3px);
+  box-shadow: 1px 1px 0px var(--accent-acid);
+}
+.brutal-btn-violet {
+  background: var(--accent-violet);
+  color: #ffffff;
+  border: 2px solid #ffffff;
+  box-shadow: 4px 4px 0px var(--accent-acid);
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.brutal-btn-violet:hover {
+  box-shadow: 6px 6px 0px var(--accent-acid);
+}
+
+/* GPU-composited live status pulse (transform + opacity only, zero box-shadow spread) */
+@keyframes gpuPulseRing {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.8;
+  }
+  75%,
+  100% {
+    transform: scale(2.2);
+    opacity: 0;
+  }
+}
+@keyframes gpuPulseDot {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(0.84);
+    opacity: 0.55;
+  }
+}
+.radar-ring {
+  position: relative;
+}
+.radar-ring::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  border: 2px solid currentColor;
+  will-change: transform, opacity;
+  animation: gpuPulseRing 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+  pointer-events: none;
+}
+.status-pulse {
+  will-change: transform, opacity;
+  animation: gpuPulseDot 1.8s ease-in-out infinite;
+}
+
+/* Calm static equalizer bars (no infinite keyframe CPU burn) */
+.eq-bar {
+  transform-origin: bottom;
+}
+.eq-active .eq-b1 {
+  transform: scaleY(0.55);
+}
+.eq-active .eq-b2 {
+  transform: scaleY(0.9);
+}
+.eq-active .eq-b3 {
+  transform: scaleY(0.65);
+}
+.eq-active .eq-b4 {
+  transform: scaleY(0.8);
+}
+.eq-active .eq-b5 {
+  transform: scaleY(0.45);
+}
+.eq-idle .eq-bar {
+  transform: scaleY(0.14);
+}
+
+/* Clean progress bar (no infinite shimmer sheen overlay) */
+.sheen-bar {
+  position: relative;
+  overflow: hidden;
+}
+
+/* One-shot Micro Screen Shake */
+@keyframes microShake {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  25% {
+    transform: translate(-3px, 1px);
+  }
+  50% {
+    transform: translate(3px, -1px);
+  }
+  75% {
+    transform: translate(-2px, 0);
+  }
+}
+.screen-shake {
+  animation: microShake 0.24s ease-out;
+}
+
+/* One-shot Action Shutter Sweep */
+@keyframes crimsonSweep {
+  from {
+    opacity: 0.7;
+  }
+  to {
+    opacity: 0;
+  }
+}
+.shutter-sweep {
+  position: relative;
+  overflow: hidden;
+}
+.shutter-sweep::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 42, 95, 0.16);
+  animation: crimsonSweep 0.35s ease-out forwards;
+  pointer-events: none;
+  z-index: 20;
+}
+
+@keyframes lockSlam {
+  from {
+    transform: scale(1.25);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+.lock-slam {
+  animation: lockSlam 0.24s ease-out forwards;
+}
+
+/* Toast with Draining Progress Bar */
+@keyframes toastIn {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+@keyframes drainBar {
+  from {
+    width: 100%;
+  }
+  to {
+    width: 0%;
+  }
+}
+.toast-enter {
+  animation: toastIn 0.2s ease-out forwards;
+}
+.toast-drain {
+  animation: drainBar 3.2s linear forwards;
+}
+
+/* Static subtle scan indicator line (replaces continuous scan beam) */
+.scan-beam {
+  top: 50%;
+  opacity: 0.45;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #060609;
+}
+::-webkit-scrollbar-thumb {
+  background: #262632;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #ccff00;
+}

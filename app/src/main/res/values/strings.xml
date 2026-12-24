@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Puls3Agent</string>
+    <string name="device_admin_label">Puls3Agent Device Owner MDM</string>
+    <string name="device_admin_description">Enables native Device Owner controls for instant remote screen lock, app suspension, anti-uninstall protection, and settings lockdown.</string>
+</resources>

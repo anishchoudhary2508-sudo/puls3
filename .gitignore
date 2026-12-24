@@ -1,0 +1,27 @@
+# Keystores & Credentials (NEVER COMMIT)
+*.jks
+*.keystore
+puls3_credentials_backup.txt
+local.properties
+.env
+.env.*
+!.env.example
+
+# Compiled APKs (contain compiled BuildConfig secrets)
+*.apk
+
+# Android / Gradle
+.gradle/
+build/
+app/build/
+.idea/
+*.iml
+
+# Next.js / Node (puls3-ctrl)
+puls3-ctrl/node_modules/
+puls3-ctrl/.next/
+puls3-ctrl/.vercel/
+puls3-ctrl/out/
+
+# macOS
+.DS_Store

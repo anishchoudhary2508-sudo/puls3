@@ -1,0 +1,25 @@
+# Copy to local.properties and fill in your values.
+# local.properties is gitignored and read into BuildConfig / signingConfigs at compile time.
+
+sdk.dir=/Users/YOUR_USER/Library/Android/sdk
+
+# Supabase connection (Dashboard -> Project Settings -> API)
+SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+SUPABASE_ANON_KEY=YOUR_SUPABASE_PUBLISHABLE_OR_ANON_KEY
+
+# Optional custom RLS header sent as x-puls3-secret on PostgREST requests
+# Leave blank if your Supabase RLS policies do not require a custom header.
+PULS3_SECRET_VALUE=YOUR_CUSTOM_RLS_SECRET
+
+# Optional default 4-8 digit numeric PIN to seed Device Owner / MDM Secret Key on first launch.
+# Leave blank to set the PIN inside the app after installation.
+DEVICE_OWNER_RELEASE_PIN=
+
+# Optional OTA self-updater manifest URL (version.json hosted by your puls3-ctrl deployment)
+UPDATE_VERSION_URL=https://YOUR_DASHBOARD_DOMAIN/version.json
+
+# Release signing keystore (required only for ./gradlew assembleRelease)
+KEYSTORE_PATH=../your-release-keystore.jks
+KEYSTORE_PASSWORD=YOUR_KEYSTORE_PASSWORD
+KEY_ALIAS=YOUR_KEY_ALIAS
+KEY_PASSWORD=YOUR_KEY_PASSWORD

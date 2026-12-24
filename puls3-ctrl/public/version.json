@@ -1,0 +1,9 @@
+{
+  "versionCode": 6,
+  "versionName": "0.3.2",
+  "changelog": [
+    "Added 100% daily app usage quotas with automatic blocking",
+    "Added midnight auto-reset and manual dashboard override support"
+  ],
+  "apkUrl": "https://puls3-ctrl.vercel.app/puls3-agent.apk"
+}
