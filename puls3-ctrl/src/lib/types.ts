@@ -1,8 +1,8 @@
 export const DEFAULT_DEVICE_ID = process.env.NEXT_PUBLIC_DEFAULT_DEVICE_ID?.trim() ?? "";
 export const AGENT_PACKAGE_NAME = "com.puls3.agent";
 
-export type CommandType = "LOCK_SCREEN" | "SYNC_NOW";
-export type CommandStatus = "PENDING" | "DONE";
+export type CommandType = "LOCK_SCREEN" | "SYNC_NOW" | `UNBLOCK_APP:${string}`;
+export type CommandStatus = "PENDING" | "DONE" | "EXPIRED" | "FAILED";
 
 export interface DeviceStatus {
   device_id: string;
@@ -33,6 +33,14 @@ export interface DailyUsage {
   app_name: string;
   usage_ms: number;
   last_time_used: string | null;
+  updated_at: string | null;
+}
+
+export interface AppLimit {
+  device_id: string;
+  package_name: string;
+  daily_limit_minutes: number;
+  override_date: string | null;
   updated_at: string | null;
 }
 

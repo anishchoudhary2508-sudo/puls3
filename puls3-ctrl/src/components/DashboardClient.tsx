@@ -4,6 +4,7 @@ import Link from "next/link";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getSupabaseClient } from "@/lib/supabase";
+import type { AppLimit } from "@/lib/types";
 
 // ============================================================================
 // TYPES
@@ -50,6 +51,12 @@ interface ToastItem {
 // CONSTANTS & CLEAN APP NAME MAPPING
 // ============================================================================
 const PREFERRED_DEVICE_ID = process.env.NEXT_PUBLIC_DEFAULT_DEVICE_ID?.trim() ?? "";
+const LIMIT_PRESETS: ReadonlyArray<{ label: string; minutes: number }> = [
+  { label: "30m", minutes: 30 },
+  { label: "1h", minutes: 60 },
+  { label: "2h", minutes: 120 },
+  { label: "5h", minutes: 300 },
+];
 const DISTRACTION_PACKAGES = [
   "com.instagram.android",
   "com.google.android.youtube",
@@ -455,41 +462,60 @@ const InstalledAppRow = React.memo(function InstalledAppRow({
   isBlocked,
   perms,
   todayMs,
+  limitMinutes,
+  overrideDate,
+  todayStr,
+  isOverriding,
   isShuttered,
   onToggleBlock,
+  onOpenLimitModal,
+  onUnblockForToday,
 }: {
   pkg: string;
   appName: string | null;
   isBlocked: boolean;
   perms: string[];
   todayMs: number;
+  limitMinutes: number | null;
+  overrideDate: string | null;
+  todayStr: string;
+  isOverriding: boolean;
   isShuttered: boolean;
   onToggleBlock: (pkg: string, nextBlocked: boolean) => void;
+  onOpenLimitModal: (pkg: string) => void;
+  onUnblockForToday: (pkg: string) => void;
 }) {
   const name = cleanAppName(pkg, appName);
   const isCore = pkg === "com.puls3.agent";
   const color = colorForPackage(pkg);
+  const usedMinutes = Math.floor(todayMs / 60_000);
+  const hasLimit = limitMinutes !== null && limitMinutes > 0;
+  const isOverriddenToday = hasLimit && overrideDate === todayStr;
+  const isQuotaReached = hasLimit && usedMinutes >= limitMinutes && !isOverriddenToday;
+  const quotaPct = hasLimit ? Math.min(100, Math.round((usedMinutes / limitMinutes) * 100)) : 0;
 
   return (
     <div
       className={`border-2 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
-        isBlocked
+        isBlocked || isQuotaReached
           ? "border-coral bg-coral/10 shadow-[4px_4px_0px_#FF2A5F]"
+          : isOverriddenToday
+          ? "border-violet/70 bg-violet/5"
           : "border-zinc-800 bg-obsidian hover:border-zinc-600"
       } ${isShuttered ? "shutter-sweep" : ""}`}
     >
-      <div className="flex items-center gap-3 min-w-0">
+      <div className="flex items-center gap-3 min-w-0 flex-1">
         <div
           className="w-11 h-11 rounded-lg border-2 border-stark/80 flex items-center justify-center shrink-0"
           style={{ background: color }}
         >
           <AppGlyph pkg={pkg} name={name} size="w-6 h-6" />
         </div>
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 flex-wrap">
             <h4
               className={`font-display font-extrabold text-sm truncate ${
-                isBlocked ? "line-through text-coral" : "text-stark"
+                isBlocked || isQuotaReached ? "line-through text-coral" : "text-stark"
               }`}
             >
               {name}
@@ -504,11 +530,44 @@ const InstalledAppRow = React.memo(function InstalledAppRow({
                 BLOCKED
               </span>
             )}
+            {hasLimit && (
+              <span
+                className={`text-[9px] font-extrabold px-1.5 py-0.5 rounded border uppercase font-mono ${
+                  isQuotaReached
+                    ? "bg-coral/20 text-coral border-coral/60"
+                    : isOverriddenToday
+                    ? "bg-violet/20 text-violet border-violet/60"
+                    : "bg-acid/10 text-acid border-acid/40"
+                }`}
+              >
+                {usedMinutes}m / {limitMinutes}m
+              </span>
+            )}
+            {isQuotaReached && (
+              <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-coral text-white uppercase">
+                QUOTA REACHED
+              </span>
+            )}
+            {isOverriddenToday && (
+              <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-violet text-white uppercase">
+                OVERRIDE TODAY
+              </span>
+            )}
           </div>
           <p className="text-[11px] text-zinc-500 truncate mt-0.5">
             {pkg} • Today:{" "}
             <span className="text-zinc-300 font-bold">{formatDurationMs(todayMs)}</span>
           </p>
+          {hasLimit && (
+            <div className="h-1 w-full max-w-[220px] rounded-full bg-zinc-800 overflow-hidden mt-1.5">
+              <div
+                className={`h-full rounded-full transition-all ${
+                  isQuotaReached ? "bg-coral" : isOverriddenToday ? "bg-violet" : "bg-acid"
+                }`}
+                style={{ width: `${quotaPct}%` }}
+              />
+            </div>
+          )}
           {perms.length > 0 && (
             <div className="flex flex-wrap gap-1 mt-1.5">
               {perms.map((p) => (
@@ -524,20 +583,37 @@ const InstalledAppRow = React.memo(function InstalledAppRow({
         </div>
       </div>
 
-      <div className="flex items-center justify-end gap-2 shrink-0">
+      <div className="flex items-center justify-end flex-wrap gap-2 shrink-0">
         {isCore ? (
           <span className="px-3 py-1.5 rounded-lg text-xs font-extrabold uppercase bg-violet/20 text-violet border-2 border-violet">
             CORE
           </span>
         ) : (
-          <button
-            onClick={() => onToggleBlock(pkg, !isBlocked)}
-            className={`brutal-btn px-3.5 py-1.5 rounded-lg text-xs font-extrabold uppercase tracking-wide ${
-              isBlocked ? "bg-coral text-white" : "bg-acid text-obsidian"
-            }`}
-          >
-            {isBlocked ? "BLOCKED" : "ALLOWED"}
-          </button>
+          <>
+            {isQuotaReached && (
+              <button
+                onClick={() => onUnblockForToday(pkg)}
+                disabled={isOverriding}
+                className="brutal-btn px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold uppercase tracking-wide bg-violet text-white disabled:opacity-60"
+              >
+                {isOverriding ? "UNLOCKING..." : "Unblock for Today"}
+              </button>
+            )}
+            <button
+              onClick={() => onOpenLimitModal(pkg)}
+              className="px-2.5 py-1.5 rounded-lg text-[10px] font-extrabold uppercase tracking-wide border-2 border-zinc-700 bg-surface text-zinc-200 hover:border-acid hover:text-acid transition-colors cursor-pointer"
+            >
+              {hasLimit ? "Edit Limit" : "Set Limit"}
+            </button>
+            <button
+              onClick={() => onToggleBlock(pkg, !isBlocked)}
+              className={`brutal-btn px-3.5 py-1.5 rounded-lg text-xs font-extrabold uppercase tracking-wide ${
+                isBlocked ? "bg-coral text-white" : "bg-acid text-obsidian"
+              }`}
+            >
+              {isBlocked ? "BLOCKED" : "ALLOWED"}
+            </button>
+          </>
         )}
       </div>
     </div>
@@ -604,6 +680,24 @@ function areUsageRowsEqual(prev: DailyUsageRow[], next: DailyUsageRow[]): boolea
   return true;
 }
 
+function areAppLimitsEqual(prev: AppLimit[], next: AppLimit[]): boolean {
+  if (prev.length !== next.length) return false;
+  for (let i = 0; i < prev.length; i++) {
+    const a = prev[i];
+    const b = next[i];
+    if (
+      a.device_id !== b.device_id ||
+      a.package_name !== b.package_name ||
+      a.daily_limit_minutes !== b.daily_limit_minutes ||
+      a.override_date !== b.override_date ||
+      a.updated_at !== b.updated_at
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
 // ============================================================================
 // MAIN DASHBOARD CLIENT
 // ============================================================================
@@ -618,6 +712,7 @@ export default function DashboardClient() {
   const selectedDateRef = useRef<string>("");
   const effectiveDeviceIdRef = useRef<string>("");
   const appNameMapRef = useRef<Map<string, string>>(new Map());
+  const appLimitsMapRef = useRef<Map<string, AppLimit>>(new Map());
   const activePkgRef = useRef<string>("");
 
   // Boot Sequence State
@@ -630,6 +725,7 @@ export default function DashboardClient() {
   const [devices, setDevices] = useState<DeviceStatus[]>([]);
   const [selectedDeviceId, setSelectedDeviceId] = useState<string>(PREFERRED_DEVICE_ID);
   const [installedApps, setInstalledApps] = useState<InstalledApp[]>([]);
+  const [appLimits, setAppLimits] = useState<AppLimit[]>([]);
   const [usageRows, setUsageRows] = useState<DailyUsageRow[]>([]);
   const [realtimeLive, setRealtimeLive] = useState<boolean>(false);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
@@ -654,6 +750,10 @@ export default function DashboardClient() {
   const [scrambledAppTitle, setScrambledAppTitle] = useState<string>("Syncing...");
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [rustdeskOpen, setRustdeskOpen] = useState<boolean>(false);
+  const [limitModalPkg, setLimitModalPkg] = useState<string | null>(null);
+  const [limitInputMinutes, setLimitInputMinutes] = useState<string>("60");
+  const [savingLimit, setSavingLimit] = useState<boolean>(false);
+  const [overridingPkg, setOverridingPkg] = useState<string | null>(null);
   const [terminalLines, setTerminalLines] = useState<{ text: string; cls: string }[]>([]);
 
   useEffect(() => {
@@ -763,13 +863,22 @@ export default function DashboardClient() {
     return map;
   }, [installedApps]);
 
+  const appLimitsMap = useMemo(() => {
+    const map = new Map<string, AppLimit>();
+    appLimits.forEach((limit) => {
+      if (limit.package_name) map.set(limit.package_name, limit);
+    });
+    return map;
+  }, [appLimits]);
+
   const activePkg = activeDevice?.active_package || "";
   useEffect(() => {
     selectedDateRef.current = selectedDate;
     effectiveDeviceIdRef.current = effectiveDeviceId;
     appNameMapRef.current = appNameMap;
+    appLimitsMapRef.current = appLimitsMap;
     activePkgRef.current = activePkg;
-  }, [activePkg, appNameMap, effectiveDeviceId, selectedDate]);
+  }, [activePkg, appLimitsMap, appNameMap, effectiveDeviceId, selectedDate]);
   const activeInstalledRecord = useMemo(
     () => installedApps.find((a) => a.package_name === activePkg) || null,
     [installedApps, activePkg]
@@ -1078,7 +1187,7 @@ export default function DashboardClient() {
 
       if (!devId) return;
 
-      const [appsRes, usageRes] = await Promise.all([
+      const [appsRes, usageRes, limitsRes] = await Promise.all([
         sb
           .from("installed_apps")
           .select("*")
@@ -1092,6 +1201,11 @@ export default function DashboardClient() {
           .eq("usage_date", todayStr)
           .order("usage_ms", { ascending: false })
           .limit(100),
+        sb
+          .from("app_limits")
+          .select("device_id,package_name,daily_limit_minutes,override_date,updated_at")
+          .eq("device_id", devId)
+          .limit(200),
       ]);
 
       if (isCancelled?.()) return;
@@ -1114,6 +1228,17 @@ export default function DashboardClient() {
           const merged = [...otherDates, ...nextTodayRows];
           return areUsageRowsEqual(prev, merged) ? prev : merged;
         });
+      }
+
+      if (limitsRes.data) {
+        const nextLimits = limitsRes.data.map((row) => ({
+          device_id: String(row.device_id),
+          package_name: String(row.package_name),
+          daily_limit_minutes: Number(row.daily_limit_minutes) || 0,
+          override_date: typeof row.override_date === "string" ? row.override_date : null,
+          updated_at: typeof row.updated_at === "string" ? row.updated_at : null,
+        }));
+        setAppLimits((prev) => (areAppLimitsEqual(prev, nextLimits) ? prev : nextLimits));
       }
     },
     [todayStr]
@@ -1277,6 +1402,41 @@ export default function DashboardClient() {
       .on(
         "postgres_changes",
         {
+          event: "*",
+          schema: "public",
+          table: "app_limits",
+          filter: `device_id=eq.${effectiveDeviceId}`,
+        },
+        (payload) => {
+          if (payload.eventType === "DELETE") {
+            const oldPkg = (payload.old as Partial<AppLimit> | null)?.package_name;
+            if (!oldPkg) return;
+            setAppLimits((prev) => prev.filter((l) => l.package_name !== oldPkg));
+            return;
+          }
+          const row = payload.new as Partial<AppLimit> | null;
+          if (!row?.package_name) return;
+          const normalized: AppLimit = {
+            device_id: row.device_id ? String(row.device_id) : effectiveDeviceId,
+            package_name: String(row.package_name),
+            daily_limit_minutes: Number(row.daily_limit_minutes) || 0,
+            override_date: typeof row.override_date === "string" ? row.override_date : null,
+            updated_at: typeof row.updated_at === "string" ? row.updated_at : null,
+          };
+          setAppLimits((prev) => {
+            const exists = prev.some((l) => l.package_name === normalized.package_name);
+            const next = exists
+              ? prev.map((l) =>
+                  l.package_name === normalized.package_name ? normalized : l
+                )
+              : [...prev, normalized];
+            return areAppLimitsEqual(prev, next) ? prev : next;
+          });
+        }
+      )
+      .on(
+        "postgres_changes",
+        {
           event: "UPDATE",
           schema: "public",
           table: "remote_commands",
@@ -1426,6 +1586,165 @@ export default function DashboardClient() {
       );
     }
   }, [pushToast, triggerMicroShake, triggerStamp]);
+
+  const openLimitModal = useCallback((pkg: string) => {
+    const existing = appLimitsMapRef.current.get(pkg);
+    setLimitInputMinutes(existing ? String(existing.daily_limit_minutes) : "60");
+    setLimitModalPkg(pkg);
+  }, []);
+
+  const saveAppLimit = useCallback(
+    async (pkg: string, rawMinutes: number) => {
+      const sb = supabaseRef.current;
+      const devId = effectiveDeviceIdRef.current;
+      if (!sb || !devId || !pkg || pkg === "com.puls3.agent") return;
+
+      const cleanMinutes = Math.floor(rawMinutes);
+      if (!Number.isFinite(cleanMinutes) || cleanMinutes <= 0 || cleanMinutes > 1440) {
+        pushToast("INVALID LIMIT", "Enter a daily limit between 1 and 1440 minutes.", "coral");
+        return;
+      }
+
+      setSavingLimit(true);
+      const updatedAt = new Date().toISOString();
+      const label = cleanAppName(pkg, null, appNameMapRef.current);
+
+      const { error } = await sb.from("app_limits").upsert(
+        {
+          device_id: devId,
+          package_name: pkg,
+          daily_limit_minutes: cleanMinutes,
+          override_date: null,
+          updated_at: updatedAt,
+        },
+        { onConflict: "device_id,package_name" }
+      );
+      setSavingLimit(false);
+
+      if (error) {
+        pushToast("LIMIT SAVE FAILED", error.message, "coral");
+        return;
+      }
+
+      const nextRow: AppLimit = {
+        device_id: devId,
+        package_name: pkg,
+        daily_limit_minutes: cleanMinutes,
+        override_date: null,
+        updated_at: updatedAt,
+      };
+      setAppLimits((prev) => {
+        const exists = prev.some((l) => l.package_name === pkg);
+        return exists
+          ? prev.map((l) => (l.package_name === pkg ? nextRow : l))
+          : [...prev, nextRow];
+      });
+      setLimitModalPkg(null);
+      ekgSpikeRef.current = 14;
+      pushToast(
+        "DAILY LIMIT SAVED",
+        `${label} capped at ${cleanMinutes}m/day.`,
+        "acid"
+      );
+    },
+    [pushToast]
+  );
+
+  const removeAppLimit = useCallback(
+    async (pkg: string) => {
+      const sb = supabaseRef.current;
+      const devId = effectiveDeviceIdRef.current;
+      if (!sb || !devId || !pkg) return;
+
+      setSavingLimit(true);
+      const label = cleanAppName(pkg, null, appNameMapRef.current);
+      const { error } = await sb
+        .from("app_limits")
+        .delete()
+        .eq("device_id", devId)
+        .eq("package_name", pkg);
+      setSavingLimit(false);
+
+      if (error) {
+        pushToast("REMOVE FAILED", error.message, "coral");
+        return;
+      }
+
+      setAppLimits((prev) => prev.filter((l) => l.package_name !== pkg));
+      setLimitModalPkg(null);
+      pushToast("LIMIT REMOVED", `Daily quota cleared for ${label}.`, "violet");
+    },
+    [pushToast]
+  );
+
+  const unblockForToday = useCallback(
+    async (pkg: string) => {
+      const sb = supabaseRef.current;
+      const devId = effectiveDeviceIdRef.current;
+      if (!sb || !devId || !pkg || pkg === "com.puls3.agent") return;
+
+      const today = toLocalDateStr(new Date());
+      const updatedAt = new Date().toISOString();
+      const label = cleanAppName(pkg, null, appNameMapRef.current);
+
+      setOverridingPkg(pkg);
+      try {
+        const { error: limitErr } = await sb
+          .from("app_limits")
+          .update({ override_date: today, updated_at: updatedAt })
+          .eq("device_id", devId)
+          .eq("package_name", pkg);
+
+        if (limitErr) {
+          pushToast("OVERRIDE FAILED", limitErr.message, "coral");
+          return;
+        }
+
+        setAppLimits((prev) =>
+          prev.map((l) =>
+            l.package_name === pkg
+              ? { ...l, override_date: today, updated_at: updatedAt }
+              : l
+          )
+        );
+
+        const { error: cmdErr } = await sb.from("remote_commands").insert({
+          device_id: devId,
+          command: `UNBLOCK_APP:${pkg}`,
+          status: "PENDING",
+        });
+
+        ekgSpikeRef.current = 18;
+        if (cmdErr) {
+          pushToast(
+            "OVERRIDE SAVED // CMD FAILED",
+            `override_date set to ${today}, but command failed: ${cmdErr.message}`,
+            "coral"
+          );
+        } else {
+          pushToast(
+            "UNBLOCK FOR TODAY",
+            `${label} overridden for ${today} & UNBLOCK_APP dispatched.`,
+            "violet"
+          );
+        }
+      } finally {
+        setOverridingPkg((curr) => (curr === pkg ? null : curr));
+      }
+    },
+    [pushToast]
+  );
+
+  useEffect(() => {
+    if (!limitModalPkg) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !savingLimit) {
+        setLimitModalPkg(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [limitModalPkg, savingLimit]);
 
   const installedDistractions = useMemo(
     () => installedApps.filter((a) => DISTRACTION_PACKAGES.includes(a.package_name)),
@@ -2246,18 +2565,27 @@ export default function DashboardClient() {
                     No apps match this filter.
                   </div>
                 ) : (
-                  filteredApps.map((app) => (
-                    <InstalledAppRow
-                      key={app.package_name}
-                      pkg={app.package_name}
-                      appName={app.app_name}
-                      isBlocked={app.is_blocked}
-                      perms={app.granted_permissions || EMPTY_PERMS}
-                      todayMs={todayUsageMap.get(app.package_name) || 0}
-                      isShuttered={shutteredPkg === app.package_name}
-                      onToggleBlock={toggleBlockPackage}
-                    />
-                  ))
+                  filteredApps.map((app) => {
+                    const appLimit = appLimitsMap.get(app.package_name);
+                    return (
+                      <InstalledAppRow
+                        key={app.package_name}
+                        pkg={app.package_name}
+                        appName={app.app_name}
+                        isBlocked={app.is_blocked}
+                        perms={app.granted_permissions || EMPTY_PERMS}
+                        todayMs={todayUsageMap.get(app.package_name) || 0}
+                        limitMinutes={appLimit?.daily_limit_minutes ?? null}
+                        overrideDate={appLimit?.override_date ?? null}
+                        todayStr={todayStr}
+                        isOverriding={overridingPkg === app.package_name}
+                        isShuttered={shutteredPkg === app.package_name}
+                        onToggleBlock={toggleBlockPackage}
+                        onOpenLimitModal={openLimitModal}
+                        onUnblockForToday={unblockForToday}
+                      />
+                    );
+                  })
                 )}
               </div>
             </div>
@@ -2324,6 +2652,147 @@ export default function DashboardClient() {
           </div>
         </div>
       )}
+
+      {/* DAILY APP LIMIT MODAL */}
+      {limitModalPkg && (() => {
+        const modalLimit = appLimitsMap.get(limitModalPkg) ?? null;
+        const modalName = cleanAppName(limitModalPkg, null, appNameMap);
+        const modalTodayMin = Math.floor((todayUsageMap.get(limitModalPkg) || 0) / 60_000);
+        const parsedMinutes = Number(limitInputMinutes);
+        const isInputValid =
+          Number.isFinite(parsedMinutes) &&
+          Math.floor(parsedMinutes) >= 1 &&
+          Math.floor(parsedMinutes) <= 1440;
+        return (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-obsidian/95 p-4"
+            onClick={(e) => {
+              if (e.target === e.currentTarget && !savingLimit) {
+                setLimitModalPkg(null);
+              }
+            }}
+          >
+            <div className="w-full max-w-md bg-surface border-2 border-acid rounded-2xl p-6 shadow-[8px_8px_0px_#CCFF00] space-y-5 relative">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <span className="text-[10px] font-extrabold uppercase tracking-widest text-acid">
+                    DAILY QUOTA // {modalLimit ? "EDIT LIMIT" : "SET LIMIT"}
+                  </span>
+                  <h3 className="font-display text-lg font-extrabold text-stark truncate mt-0.5">
+                    {modalName}
+                  </h3>
+                  <p className="text-[11px] font-mono text-zinc-500 truncate">
+                    {limitModalPkg}
+                  </p>
+                </div>
+                <button
+                  onClick={() => setLimitModalPkg(null)}
+                  disabled={savingLimit}
+                  className="text-zinc-400 hover:text-coral font-extrabold text-lg px-2 cursor-pointer disabled:opacity-50"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div className="bg-obsidian border-2 border-zinc-800 rounded-xl p-3.5 flex items-center justify-between text-xs font-mono">
+                <span className="text-zinc-400">Today&apos;s usage</span>
+                <span className="font-bold text-stark">
+                  {modalTodayMin}m
+                  {modalLimit ? ` / ${modalLimit.daily_limit_minutes}m` : " • No limit"}
+                </span>
+              </div>
+
+              <div className="space-y-2">
+                <p className="text-[10px] font-extrabold uppercase tracking-widest text-zinc-400">
+                  Quick Presets
+                </p>
+                <div className="grid grid-cols-4 gap-2">
+                  {LIMIT_PRESETS.map((preset) => {
+                    const active = Number(limitInputMinutes) === preset.minutes;
+                    return (
+                      <button
+                        key={preset.minutes}
+                        type="button"
+                        onClick={() => setLimitInputMinutes(String(preset.minutes))}
+                        disabled={savingLimit}
+                        className={`py-2 rounded-lg text-xs font-extrabold uppercase border-2 transition-colors cursor-pointer disabled:opacity-50 ${
+                          active
+                            ? "border-acid bg-acid text-obsidian"
+                            : "border-zinc-700 bg-obsidian text-zinc-300 hover:border-acid hover:text-acid"
+                        }`}
+                      >
+                        {preset.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="puls3-limit-minutes"
+                  className="text-[10px] font-extrabold uppercase tracking-widest text-zinc-400 block"
+                >
+                  Custom Minutes (1–1440)
+                </label>
+                <input
+                  id="puls3-limit-minutes"
+                  type="number"
+                  min={1}
+                  max={1440}
+                  step={1}
+                  value={limitInputMinutes}
+                  onChange={(e) => setLimitInputMinutes(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && isInputValid && !savingLimit) {
+                      void saveAppLimit(limitModalPkg, parsedMinutes);
+                    }
+                  }}
+                  disabled={savingLimit}
+                  placeholder="e.g. 90"
+                  className="w-full bg-obsidian border-2 border-zinc-700 focus:border-acid rounded-xl px-3.5 py-2.5 text-sm font-mono font-bold text-stark placeholder-zinc-600 outline-none transition-colors"
+                />
+                <p className="text-[10px] text-zinc-500">
+                  Saving clears any active daily override so the new quota applies immediately.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                {modalLimit ? (
+                  <button
+                    type="button"
+                    onClick={() => void removeAppLimit(limitModalPkg)}
+                    disabled={savingLimit}
+                    className="px-3.5 py-2 rounded-lg text-xs font-extrabold uppercase border-2 border-coral/70 bg-coral/10 text-coral hover:bg-coral hover:text-white transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    Remove Limit
+                  </button>
+                ) : (
+                  <span />
+                )}
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setLimitModalPkg(null)}
+                    disabled={savingLimit}
+                    className="brutal-btn bg-obsidian border-zinc-600 text-zinc-300 px-3.5 py-2 rounded-lg text-xs font-extrabold uppercase disabled:opacity-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void saveAppLimit(limitModalPkg, parsedMinutes)}
+                    disabled={!isInputValid || savingLimit}
+                    className="brutal-btn-acid px-4 py-2 rounded-lg text-xs font-extrabold uppercase disabled:opacity-50"
+                  >
+                    {savingLimit ? "Saving..." : "Save Limit"}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* KINETIC HUD TOASTS */}
       <div className="fixed bottom-5 right-5 z-50 flex flex-col gap-3 max-w-sm w-full pointer-events-none">
